@@ -204,6 +204,18 @@ describe("MapFusionPanel", () => {
     expect(callWS).toHaveBeenCalledWith({ type: "map_fusion/area/clear", frame_id: "vacuum.d10_plus:46", area_id: "porch" });
   });
 
+  it("sets an area's floor height, but not for an area that isn't on the map", async () => {
+    const { panel, root, callWS } = setup();
+    panel.select("kitchen");
+    expect(field(root, "floor_offset").value).toBe("0");
+    field(root, "floor_offset").value = "0.13";
+    action(root, "floor-offset").click();
+    await Promise.resolve();
+    expect(callWS).toHaveBeenCalledWith({ type: "map_fusion/area/floor_offset", area_id: "kitchen", floor_offset: 0.13 });
+    panel.select("garage");
+    expect(root.querySelector('input[data-field="floor_offset"]')).toBeNull();
+  });
+
   it("offers to replace a vacuum shape, and selects rooms by clicking them", () => {
     const { root } = setup();
     const kitchen = root.querySelector('path[data-area="kitchen"]')!;

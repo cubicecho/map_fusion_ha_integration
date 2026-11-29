@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import uuid
 from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
@@ -54,6 +55,7 @@ REBUILD_COOLDOWN = 2.0  # seconds
 FULL_REFRESH_INTERVAL = timedelta(hours=6)
 POLL_TICK = timedelta(minutes=1)
 ISSUE_MAP_DATA_DISABLED = "map_data_disabled"
+MAX_FLOOR_OFFSET_M = 5.0  # a raised room or sunken lounge, not another storey
 
 Listener = Callable[[FusedMap], None]
 
@@ -80,6 +82,7 @@ class MapFusionManager:
         self._placements: Placements = {}
         self._features: ft.Features = {}
         self._floor_choices: dict[str, str | None] = {}
+        self._floor_offsets: dict[str, float] = {}  # area_id → metres
         self._fill_max_m: float = DEFAULT_FILL_MAX_M
         self._devices: list[SourceDevice] = []
         self._poll_due: set[str] = set()  # vacuums to re-read on the next refresh
@@ -108,6 +111,9 @@ class MapFusionManager:
             for frame_id, by_area in (stored.get("placements") or {}).items()
         }
         self._floor_choices = dict(stored.get("floor_choices") or {})
+        self._floor_offsets = {
+            area_id: float(metres) for area_id, metres in (stored.get("floor_offsets") or {}).items()
+        }
         self._features = {
             frame_id: dict(by_id) for frame_id, by_id in (stored.get("features") or {}).items()
         }
@@ -143,6 +149,7 @@ class MapFusionManager:
             or self._placements
             or self._features
             or self._floor_choices
+            or self._floor_offsets
             or self._fill_max_m != DEFAULT_FILL_MAX_M
         ):
             await self._store.async_save(self._store_data())
@@ -217,6 +224,28 @@ class MapFusionManager:
         await self._store.async_save(self._store_data())
         self._rebuild()
         return frame_id
+
+    @property
+    def floor_offsets(self) -> dict[str, float]:
+        return self._floor_offsets
+
+    async def async_set_floor_offset(self, area_id: str, metres: float) -> float:
+        """Raise (or lower) an area's floor, in metres. 0 removes the offset."""
+        if ar.async_get(self.hass).async_get_area(area_id) is None:
+            raise PlacementError("not_found", f"Area {area_id} does not exist")
+        metres = float(metres)
+        if not math.isfinite(metres) or abs(metres) > MAX_FLOOR_OFFSET_M:
+            raise PlacementError(
+                "invalid_format", f"floor_offset must be between -{MAX_FLOOR_OFFSET_M:g} and {MAX_FLOOR_OFFSET_M:g} m"
+            )
+        offset = round(metres, 3) + 0.0  # + 0.0 turns -0.0 into 0.0
+        if offset:
+            self._floor_offsets[area_id] = offset
+        else:
+            self._floor_offsets.pop(area_id, None)
+        await self._store.async_save(self._store_data())
+        self._rebuild()
+        return offset
 
     @property
     def fill_max_m(self) -> float:
@@ -369,7 +398,7 @@ class MapFusionManager:
 
     @callback
     def _prune_area(self, area_id: str) -> None:
-        changed = False
+        changed = self._floor_offsets.pop(area_id, None) is not None
         for frame_id in list(self._placements):
             if self._placements[frame_id].pop(area_id, None) is not None:
                 changed = True
@@ -450,6 +479,7 @@ class MapFusionManager:
             placements=self._placements,
             features=self._features,
             floor_choices=self._floor_choices,
+            floor_offsets=self._floor_offsets,
         )
         if (
             result.origins != self._origins
@@ -492,6 +522,7 @@ class MapFusionManager:
                 for frame_id, by_area in self._placements.items()
             },
             "floor_choices": dict(self._floor_choices),
+            "floor_offsets": dict(self._floor_offsets),
             "settings": {"fill_max_m": self._fill_max_m},
             "features": {frame_id: dict(by_id) for frame_id, by_id in self._features.items()},
         }

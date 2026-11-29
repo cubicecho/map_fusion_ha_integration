@@ -29,6 +29,8 @@ export interface FusedArea {
   origin: "vacuum" | "manual";
   geometry: "pixels" | "bbox" | "manual";
   sources: Array<{ source_id: string; segment_id?: string }>;
+  /** Floor height above level 0, in metres. Missing from older versions. */
+  floor_offset?: number;
 }
 
 export interface FusedRoom {

@@ -44,7 +44,9 @@ What cards and integrations get from Map Fusion. Everything here is a proposal. 
           "confidence": null,
           // The room with furniture gaps filled in (see "Filled shapes"). Same rect.
           "filled_polygons": [[[0.0, 0.0], [4.2, 0.0], [4.2, 3.1], [0.0, 3.1]]],
-          "filled_m2": 13.0
+          "filled_m2": 13.0,
+          // Floor height above the rest of the frame, in metres (a raised or sunken room). 0 when not set.
+          "floor_offset": 0.0
         },
         {
           "area_id": "hallway",
@@ -169,6 +171,7 @@ All require an admin user. They change only `origin: "manual"` entries. Vacuum r
 |---|---|---|
 | WS `map_fusion/area/set` | `{area_id, frame_id?, rect: {x, y, width, height}}` or `{area_id, frame_id?, polygons: [[[x, y], …], …]}` | Create or replace the user placement (a rect is stored as one 4-point ring). Rebuild + push to subscribers. Returns the area as it appears in the document |
 | WS `map_fusion/area/clear` | `{area_id, frame_id?}` | Remove the user placement. Falls back to the vacuum room, if any, else the area becomes unplaced. Returns `{frame_id}` |
+| WS `map_fusion/area/floor_offset` | `{area_id, floor_offset}` (metres, -5 to 5) | Set how far the area's floor sits above the rest of its frame, for 3D views. 0 removes it. Stored per area (not per frame), deleted with the area. Returns `{area_id, floor_offset}` |
 | Service `map_fusion.set_area` | `area_id` (area selector), `frame_id?`, then `x, y, width, height` or `polygons` | Same as the websocket |
 | Service `map_fusion.clear_area` | `area_id`, `frame_id?` | Same as the websocket |
 | Options flow | Place an area (rectangle), remove a placement, choose a vacuum map's floor | For users without a card editor |

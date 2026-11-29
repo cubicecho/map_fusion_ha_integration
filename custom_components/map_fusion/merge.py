@@ -88,10 +88,12 @@ def build(
     placements: Placements | None = None,
     floor_choices: dict[str, str | None] | None = None,
     features: Features | None = None,
+    floor_offsets: dict[str, float] | None = None,
 ) -> BuildResult:
     """Build the fused map.
 
-    `placements` are the user's shapes by frame. `floor_choices` pins a
+    `placements` are the user's shapes by frame. `floor_offsets` raise an
+    area's floor (metres, by area id); areas not listed are at 0. `floor_choices` pins a
     source map (by `SourceMap.key`) to a floor, or to no floor (None);
     maps not listed pick their floor by majority vote.
 
@@ -160,7 +162,10 @@ def build(
             placed.update(a.area_id for a in frame.areas)
             frames.append(frame)
 
+    offsets = floor_offsets or {}
     for frame in frames:
+        for area in frame.areas:
+            area.floor_offset = offsets.get(area.area_id, 0.0)
         frame.features = _features(frame, new_features.get(frame.frame_id, {}), areas)
         if frame.features and frame.bounds is None:
             frame.bounds = Rect.from_points([p for f in frame.features for p in f.points])

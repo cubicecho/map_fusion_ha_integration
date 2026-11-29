@@ -59,6 +59,8 @@ import type { FeatureKind, FusedArea, FusedDoc, FusedFeature, FusedFrame, Hass }
 
 const SVG = "http://www.w3.org/2000/svg";
 const SNAP_STEPS = [0.01, 0.05, 0.1, 0.25, 0.5];
+/** Floor heights are set to the centimetre, in metres. */
+const FLOOR_OFFSET_STEP_M = 0.01;
 const FIELDS: Array<keyof Rect> = ["x", "y", "width", "height"];
 const FIELD_LABELS: Record<keyof Rect, string> = { x: "x", y: "y", width: "Width", height: "Height" };
 
@@ -1135,6 +1137,9 @@ export class MapFusionPanel extends HTMLElement {
       unplaced: "Not on the map yet.",
     };
     box.append(el("div", "hint", what[entry.kind]));
+    if (entry.area) {
+      box.append(this.floorOffsetField(entry.area));
+    }
 
     if (!this.draft) {
       const actions = el("div", "actions");
@@ -1157,6 +1162,7 @@ export class MapFusionPanel extends HTMLElement {
       if (entry.kind === "vacuum") {
         box.append(el("div", "hint small", "To change which room this is, edit the vacuum's area links instead."));
       }
+      if (this.status) box.append(el("div", "status", this.status));
       return box;
     }
 
@@ -1235,6 +1241,40 @@ export class MapFusionPanel extends HTMLElement {
     box.append(actions);
     if (this.status) box.append(el("div", "status", this.status));
     return box;
+  }
+
+  /** How far the area's floor sits above the rest, for 3D views (metres). */
+  private floorOffsetField(area: FusedArea): HTMLElement {
+    const row = el("div", "fields floor-offset");
+    const label = el("label");
+    label.append(el("span", undefined, "Floor height (m, for 3D views)"));
+    const input = this.numberInput(fmt(area.floor_offset || 0));
+    input.step = String(FLOOR_OFFSET_STEP_M);
+    input.setAttribute("data-field", "floor_offset");
+    label.append(input);
+    const set = this.button("Set", "floor-offset", false, () => this.saveFloorOffset(area.area_id, input.value));
+    row.append(label, set);
+    return row;
+  }
+
+  private async saveFloorOffset(areaId: string, raw: string): Promise<void> {
+    const hass = this.hassObj;
+    const metres = Number(raw);
+    if (!hass || raw.trim() === "" || !isFinite(metres)) {
+      return;
+    }
+    this.busy = true;
+    this.status = "Saving floor height…";
+    this.render();
+    try {
+      await hass.callWS({ type: "map_fusion/area/floor_offset", area_id: areaId, floor_offset: metres });
+      this.status = "Floor height saved.";
+    } catch (err) {
+      const e = err as { message?: string };
+      this.status = `Couldn't save the floor height: ${(e && e.message) || String(err)}`;
+    }
+    this.busy = false;
+    this.render();
   }
 
   private numberInput(value: string): HTMLInputElement {

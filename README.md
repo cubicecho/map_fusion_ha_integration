@@ -54,6 +54,7 @@ Manual install: copy `custom_components/map_fusion` into your config's `custom_c
 - **Send a vacuum to a spot on the map:** `map_fusion.transform_point` converts map metres to the vacuum's coordinates.
 - **Filled shapes:** add `variant: filled` (card: `map_fusion: { variant: filled }`, services/websocket: `variant: filled`). Set how big a gap counts as furniture under Configure → *Filled room shapes* (default 2 m).
 - **Map image:** `image.map_fusion_<map name>` and `image.map_fusion_<map name>_filled` (SVG), with `calibration_points` for Xiaomi Vacuum Map Card.
+- **Raised or sunken rooms:** select the area on the sidebar page and set its **Floor height** in metres (e.g. `0.13` for a room 13 cm up). It's sent as `floor_offset` on the area, and presence-map-card's 3D view lifts that room's floor. Websocket: `map_fusion/area/floor_offset`.
 - **Raw document:** websocket `map_fusion/get` / `map_fusion/subscribe`, or `map_fusion.get_map`. See [the schema](.agents/fused-map-schema.md).
 
 Coordinates are metres, x to the right and y down, with a fixed origin per map, so shapes you place never move when a vacuum re-maps.

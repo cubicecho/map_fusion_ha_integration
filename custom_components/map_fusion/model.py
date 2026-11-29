@@ -151,6 +151,8 @@ class FusedArea:
     # The shape with furniture gaps filled. Same bounding box as `rect`.
     filled_polygons: list[Ring] | None = None
     filled_m2: float | None = None
+    # Floor height above the rest of the frame, in metres (a raised room).
+    floor_offset: float = 0.0
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -166,6 +168,7 @@ class FusedArea:
             "confidence": None if self.confidence is None else _r(self.confidence, 2),
             "filled_polygons": [_ring(r) for r in (self.filled_polygons or self.polygons)],
             "filled_m2": _r(self.area_m2 if self.filled_m2 is None else self.filled_m2, 2),
+            "floor_offset": _r(self.floor_offset),
         }
 
 
