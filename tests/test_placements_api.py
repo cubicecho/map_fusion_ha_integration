@@ -216,3 +216,31 @@ async def test_service_descriptions_load(hass: HomeAssistant, ready: Any) -> Non
     assert set(descriptions["set_area"]["fields"]) == {
         "area_id", "frame_id", "x", "y", "width", "height", "polygons"
     }
+
+
+async def test_floor_offset_over_websocket_stored_and_pruned(
+    hass: HomeAssistant, hass_ws_client, areas: dict[str, str], ready: Any, hass_storage: dict[str, Any]
+) -> None:
+    manager = ready.runtime_data
+    kitchen = areas["Kitchen"]
+    client = await hass_ws_client(hass)
+
+    msg = await _ws(client, type=f"{DOMAIN}/area/floor_offset", area_id=kitchen, floor_offset="0.127")
+    assert msg["success"], msg
+    assert msg["result"] == {"area_id": kitchen, "floor_offset": 0.127}
+    built = next(a for a in manager.fused.frames[0].areas if a.area_id == kitchen)
+    assert built.as_dict()["floor_offset"] == 0.127
+    assert hass_storage[DOMAIN]["data"]["floor_offsets"] == {kitchen: 0.127}
+
+    msg = await _ws(client, type=f"{DOMAIN}/area/floor_offset", area_id=kitchen, floor_offset=9)
+    assert msg["error"]["code"] == "invalid_format"
+    msg = await _ws(client, type=f"{DOMAIN}/area/floor_offset", area_id="nope", floor_offset=0.1)
+    assert msg["error"]["code"] == "not_found"
+
+    # 0 removes it; deleting the area does too.
+    await _ws(client, type=f"{DOMAIN}/area/floor_offset", area_id=kitchen, floor_offset=0)
+    assert manager.floor_offsets == {}
+    await manager.async_set_floor_offset(kitchen, -0.2)
+    ar.async_get(hass).async_delete(kitchen)
+    await hass.async_block_till_done()
+    assert manager.floor_offsets == {}

@@ -139,7 +139,6 @@ async def test_panel_is_registered_when_the_frontend_is_loaded(
     from custom_components.map_fusion import panel
 
     assert await async_setup_component(hass, "http", {})
-    client = await hass_client()
     hass.config.components.add("frontend")
     with (
         patch("custom_components.map_fusion.panel.panel_custom.async_register_panel", new=AsyncMock()) as register,
@@ -155,7 +154,9 @@ async def test_panel_is_registered_when_the_frontend_is_loaded(
         panel.async_unregister(hass)
         remove.assert_called_once()
 
-    # The bundle is served from the integration folder.
+    # The bundle is served from the integration folder. The client starts the
+    # server, which freezes its routes, so it comes after registering.
+    client = await hass_client()
     resp = await client.get("/map_fusion_static/map-fusion-panel.js")
     assert resp.status == 200
     assert (await resp.text()).startswith("/*! map-fusion-panel v")

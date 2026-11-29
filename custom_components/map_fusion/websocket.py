@@ -2,6 +2,7 @@
 
 Read: `map_fusion/get`, `map_fusion/subscribe`.
 Write (admin): `map_fusion/area/set`, `map_fusion/area/clear`,
+`map_fusion/area/floor_offset` (raise an area's floor),
 `map_fusion/feature/set`, `map_fusion/feature/remove` (doors, windows, …).
 """
 from __future__ import annotations
@@ -29,6 +30,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_subscribe)
     websocket_api.async_register_command(hass, ws_area_set)
     websocket_api.async_register_command(hass, ws_area_clear)
+    websocket_api.async_register_command(hass, ws_area_floor_offset)
     websocket_api.async_register_command(hass, ws_feature_set)
     websocket_api.async_register_command(hass, ws_feature_remove)
 
@@ -153,6 +155,31 @@ async def ws_area_clear(
         connection.send_error(msg["id"], err.code, str(err))
         return
     connection.send_result(msg["id"], {"frame_id": frame_id})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/area/floor_offset",
+        vol.Required("area_id"): str,
+        vol.Required("floor_offset"): vol.Coerce(float),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_area_floor_offset(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Set how far an area's floor sits above the rest (metres, 0 = level)."""
+    manager = get_manager(hass)
+    if manager is None:
+        connection.send_error(msg["id"], "not_loaded", "Map Fusion is not set up")
+        return
+    try:
+        offset = await manager.async_set_floor_offset(msg["area_id"], msg["floor_offset"])
+    except PlacementError as err:
+        connection.send_error(msg["id"], err.code, str(err))
+        return
+    connection.send_result(msg["id"], {"area_id": msg["area_id"], "floor_offset": offset})
 
 
 @websocket_api.websocket_command(

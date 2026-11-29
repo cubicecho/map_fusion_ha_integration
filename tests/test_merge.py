@@ -226,3 +226,17 @@ def test_floor_choice_pins_a_map() -> None:
     # A chosen floor that was deleted falls back to the vote.
     deleted = build(src, on_ground, floors, {}, NOW, floor_choices={"vacuum.d10:46": "attic"})
     assert deleted.fused.frames[0].frame_id == "ground"
+
+
+def test_floor_offsets_raise_areas_in_every_shape() -> None:
+    result = build(
+        [SourceInput(source(), MAPPING)],
+        AREAS,
+        {},
+        {},
+        NOW,
+        placements={"vacuum.d10:46": {"garage": GARAGE}},
+        floor_offsets={"office": 0.13, "garage": -0.2, "gone": 1.0},
+    )
+    offsets = {a.area_id: a.as_dict()["floor_offset"] for a in result.fused.frames[0].areas}
+    assert offsets == {"kitchen": 0.0, "office": 0.13, "garage": -0.2}
